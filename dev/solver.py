@@ -567,13 +567,15 @@ def solve_multi_period_fpl(data, options):
     if options.get("banned", None):
         print("OC - Banned")
         banned_players = options["banned"]
-        m.addConstrs([sum_(squad[p, w] for w in gws) == 0 for p in banned_players if p in players])
+        # No transfers can be made on a free hit week, so an owned banned player can stay in the real squad until the week after.
+        m.addConstrs([squad[p, w] <= use_fh[w] for p in banned_players if p in players for w in gws])
         m.addConstrs([sum_(squad_fh[p, w] for w in gws) == 0 for p in banned_players if p in players])
 
     if options.get("banned_next_gw", None):
         print("OC - Banned Next GW")
         banned_in_gw = [(x, gws[0]) if isinstance(x, int) else tuple(x) for x in options["banned_next_gw"]]
-        m.addConstrs([squad[p0, p1] == 0 for (p0, p1) in banned_in_gw if p0 in players])
+        # No transfers can be made on a free hit week, so an owned banned player can stay in the real squad until the week after.
+        m.addConstrs([squad[p0, p1] <= use_fh[p1] for (p0, p1) in banned_in_gw if p0 in players])
         m.addConstrs([squad_fh[p0, p1] == 0 for (p0, p1) in banned_in_gw if p0 in players])
 
     if options.get("locked", None):
