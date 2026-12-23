@@ -181,7 +181,8 @@ def prep_data(my_data, options):
     safe_players_due_ev = merged_data[(merged_data["total_ev"] > cutoff)]["ID"].tolist()
 
     initial_squad = [int(i["element"]) for i in my_data["picks"]]
-    safe_players = initial_squad + options.get("locked", []) + options.get("keep", []) + locked_next_gw + safe_players_due_price + safe_players_due_ev
+    locked = options.get("locked", []) + options.get("locked_fh", [])
+    safe_players = initial_squad + locked + options.get("keep", []) + locked_next_gw + safe_players_due_price + safe_players_due_ev
 
     for bt in options.get("booked_transfers", []):
         if bt.get("transfer_in"):
@@ -302,8 +303,9 @@ def validate_variable_references(options, players, gws):
     if options.get("no_gk_rotation_after") and int(options["no_gk_rotation_after"]) < gws[0]:
         check_gw("no_gk_rotation_after", int(options["no_gk_rotation_after"]))
 
-    for player in options.get("locked") or []:
-        check_player("locked", player)
+    for setting in ["locked", "locked_fh"]:
+        for player in options.get(setting) or []:
+            check_player(setting, player)
 
     for item in options.get("locked_next_gw") or []:
         player, gw = (item, gws[0]) if isinstance(item, int) else item
@@ -632,7 +634,11 @@ def solve_multi_period_fpl(data, options):
         banned_players = options["banned"]
         # No transfers can be made on a free hit week, so an owned banned player can stay in the real squad until the week after.
         m.addConstrs([squad[p, w] <= use_fh[w] for p in banned_players if p in players for w in gws])
-        m.addConstrs([sum_(squad_fh[p, w] for w in gws) == 0 for p in banned_players if p in players])
+
+    if options.get("banned_fh", None):
+        print("OC - Banned FH")
+        # Players banned on free hit can never be in the free hit squad. The real squad is not affected.
+        m.addConstrs([squad_fh[p, w] == 0 for p in options["banned_fh"] if p in players for w in gws])
 
     if options.get("banned_next_gw", None):
         print("OC - Banned Next GW")
@@ -644,9 +650,12 @@ def solve_multi_period_fpl(data, options):
     if options.get("locked", None):
         print("OC - Locked")
         locked_players = options["locked"]
-        # On a free hit week the locked player must be in the free hit squad; otherwise in the real squad.
+        # Locked players must be in the real squad every week, except free hit weeks when it can't be changed.
         m.addConstrs([squad[p, w] >= 1 - use_fh[w] for p in locked_players for w in gws])
-        m.addConstrs([squad_fh[p, w] >= use_fh[w] for p in locked_players for w in gws])
+
+    if options.get("locked_fh", None):
+        print("OC - Locked FH")
+        m.addConstrs([squad_fh[p, w] >= use_fh[w] for p in options["locked_fh"] for w in gws])
 
     if options.get("locked_next_gw", None):
         print("OC - Locked Next GW")

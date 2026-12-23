@@ -43,9 +43,9 @@ These are the core settings most users will interact with. You'll find them in `
   - Example: `"keep_top_ev_percent": 5` (avoid filtering out players in the top 5% by total EV)
 
 ### Player Constraints
-- `banned`: list of player IDs to exclude from entire horizon
+- `banned`: list of player IDs to exclude from your squad for the entire horizon. Does not apply to the free hit squad, use `banned_fh` for that
   - Example: `"banned": []`
-- `locked`: list of player IDs to always keep in squad
+- `locked`: list of player IDs to always keep in your squad. Does not apply to the free hit squad, use `locked_fh` for that
   - Example: `"locked": [430]` (always include player 430 (Haaland))
 
 ### Transfer Constraints
@@ -117,6 +117,10 @@ These settings provide fine-grained control over the optimization. Most users wo
   - Example: `"no_trs_except_wc": false`
 
 ### Player Management (Advanced)
+- `banned_fh`: list of player IDs to exclude from the free hit squad only
+  - Example: `"banned_fh": [430]` (with `"locked": [430]`, keeps player 430 long term but leaves them out of the free hit squad)
+- `locked_fh`: list of player IDs to force into the free hit squad only
+  - Example: `"locked_fh": []`
 - `banned_next_gw`: list of player IDs to ban from next gameweek, or `[ID, GW]` to ban for specific GW
   - Example: `"banned_next_gw": [100, [200, 32]]` bans player ID 100 next GW, and player ID 200 for GW32 only
 - `locked_next_gw`: list of player IDs to force into next gameweek's squad (supports per-GW like `banned_next_gw`)
@@ -239,6 +243,7 @@ For a complete listing of all settings and their default values, see [`comprehen
 |----------------|------|----------------|
 | [`allowed_chip_gws`](#chip-management) | dict | ❌ |
 | [`banned`](#player-constraints) | list | ✅ |
+| [`banned_fh`](#player-management-advanced) | list | ❌ |
 | [`banned_next_gw`](#player-management-advanced) | list | ❌ |
 | [`bench_weights`](#scoring--objective-function) | dict | ❌ |
 | [`binary_file_weights`](#binary-files-advanced) | dict | ❌ |
@@ -275,6 +280,7 @@ For a complete listing of all settings and their default values, see [`comprehen
 | [`keep`](#player-management-advanced) | list | ❌ |
 | [`keep_top_ev_percent`](#player-pool-filtering) | int | ✅ |
 | [`locked`](#player-constraints) | list | ✅ |
+| [`locked_fh`](#player-management-advanced) | list | ❌ |
 | [`locked_next_gw`](#player-management-advanced) | list | ❌ |
 | [`max_defenders_per_team`](#lineup-constraints) | int | ❌ |
 | [`no_chip_gws`](#chip-management) | list | ❌ |
