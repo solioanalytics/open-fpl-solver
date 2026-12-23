@@ -267,6 +267,67 @@ def prep_data(my_data, options):
     }
 
 
+def validate_variable_references(options, players, gws):
+    """
+    Refuse to start if any setting refers to a gameweek or player the model has no variables for.
+
+    All problems are collected and reported together, so they can be fixed in one go.
+    """
+    players = set(players)
+    gw_range = f"GW{gws[0]}-{gws[-1]}"
+    errors = []
+
+    def check_gw(setting, gw):
+        if gw not in gws:
+            errors.append(f"{setting}: gameweek {gw!r} is outside the solve horizon ({gw_range})")
+
+    def check_player(setting, player):
+        if player not in players:
+            errors.append(f"{setting}: player {player!r} is not in the player pool (wrong ID, or missing from the projection data)")
+
+    gw_lists = {key: options.get(key) for key in ["use_wc", "use_bb", "use_fh", "use_tc", "no_chip_gws", "no_transfer_gws"]}
+    gw_lists |= {f"forced_chip_gws[{chip}]": chip_gws for chip, chip_gws in (options.get("forced_chip_gws") or {}).items()}
+    # iteration_target is only read between iterations, so would otherwise fail after the first solve has finished
+    if options.get("iteration_criteria") == "target_gws_transfer_in" and options.get("num_iterations", 1) > 1:
+        gw_lists["iteration_target"] = options.get("iteration_target")
+    for setting, setting_gws in gw_lists.items():
+        for gw in setting_gws or []:
+            check_gw(setting, gw)
+
+    for setting in ["force_ft_state_lb", "force_ft_state_ub"]:
+        for gw, _ in options.get(setting) or []:
+            check_gw(setting, gw)
+
+    # A gameweek past the end of the horizon is harmless here, there is just nothing left to constrain
+    if options.get("no_gk_rotation_after") and int(options["no_gk_rotation_after"]) < gws[0]:
+        check_gw("no_gk_rotation_after", int(options["no_gk_rotation_after"]))
+
+    for player in options.get("locked") or []:
+        check_player("locked", player)
+
+    for item in options.get("locked_next_gw") or []:
+        player, gw = (item, gws[0]) if isinstance(item, int) else item
+        check_player("locked_next_gw", player)
+        check_gw("locked_next_gw", gw)
+
+    # Banning a player who has already been filtered out of the pool is fine, so only the gameweek matters
+    for item in options.get("banned_next_gw") or []:
+        player, gw = (item, gws[0]) if isinstance(item, int) else item
+        if player in players:
+            check_gw("banned_next_gw", gw)
+
+    for transfer in options.get("booked_transfers") or []:
+        if transfer.get("gw") is None:
+            continue
+        check_gw("booked_transfers", transfer["gw"])
+        for direction in ["transfer_in", "transfer_out"]:
+            if transfer.get(direction) is not None:
+                check_player(f"booked_transfers {direction}", transfer[direction])
+
+    if errors:
+        raise ValueError("Invalid settings, solve not started:\n" + "\n".join(f"  - {e}" for e in errors))
+
+
 def solve_multi_period_fpl(data, options):
     """
     Solves multi-objective FPL problem with transfers
@@ -343,6 +404,8 @@ def solve_multi_period_fpl(data, options):
     order = [0, 1, 2, 3]
     price_modified_players = data["price_modified_players"]
     ft_states = [0, 1, 2, 3, 4, 5]
+
+    validate_variable_references(options, players, gws)
 
     # Model
     m = highspy.Highs()
